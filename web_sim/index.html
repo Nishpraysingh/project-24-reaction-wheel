@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project 24 · Reaction-Wheel Attitude Simulator</title>
+  <style>
+    :root {
+      /* Darkest Brown / Espresso Instrumentation Palette */
+      --bg: #0f0906;
+      --bg-elevated: #17100b;
+      --surface: #1c130d;
+      --surface-2: #231811;
+      --surface-hover: #2c1e16;
+      --border: #3a291f;
+      --border-strong: #533b2d;
+
+      --text: #efe7dd;
+      --text-muted: #b09e8e;
+      --text-dim: #7c6b5d;
+
+      --amber: #d9822b;
+      --amber-bright: #f59e0b;
+      --copper: #c86432;
+      --sage: #5ea86b;
+      --crimson: #d95b5b;
+      --sky: #5aa9c4;
+      --violet: #a779c4;
+
+      --radius: 3px;
+      --rail-collapsed: 58px;
+      --rail-expanded: 238px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.38;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* App Shell: Left hover-expanding card + Right workspace */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+      padding: 10px;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    /* Left-Hand Hover-Extending Navigation Card */
+    .left-rail-slot {
+      flex: 0 0 var(--rail-collapsed);
+      width: var(--rail-collapsed);
+      position: sticky;
+      top: 10px;
+      z-index: 40;
+      height: calc(100vh - 20px);
+      transition: width 0.20s cubic-bezier(0.22, 1, 0.36, 1), flex-basis 0.20s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .app-shell.rail-pinned .left-rail-slot {
+      flex: 0 0 var(--rail-expanded);
+      width: var(--rail-expanded);
+    }
+
+    .left-rail-card {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: var(--rail-collapsed);
+      max-height: calc(100vh - 20px);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      overflow-x: hidden;
+      overflow-y: auto;
+      transition: width 0.20s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.20s ease;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .left-rail-card:hover,
+    .left-rail-card.pinned {
+      width: var(--rail-expanded);
+      border-color: var(--amber);
+    }
+
+    .rail-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 11px;
+      border-bottom: 1px solid var(--border);
+      min-height: 46px;
+      white-space: nowrap;
+    }
+    .rail-mark {
+      flex: 0 0 34px;
+      height: 30px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      display: grid;
+      place-items: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--amber-bright);
+      letter-spacing: 0.04em;
+    }
+    .rail-title-wrap {
+      opacity: 0;
+      transition: opacity 0.14s ease;
+      overflow: hidden;
+    }
+    .left-rail-card:hover .rail-title-wrap,
+    .left-rail-card.pinned .rail-title-wrap {
+      opacity: 1;
+    }
+    .rail-title {
+      font-size: 0.80rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: 0.02em;
+    }
+    .rail-sub {
+      font-size: 0.68rem;
+      color: var(--text-dim);
+    }
+
+    .rail-nav {
+      padding: 8px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 7px 6px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius);
+      color: var(--text-muted);
+      cursor: pointer;
+      text-align: left;
+      white-space: nowrap;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+    .nav-item:hover {
+      background: var(--surface-hover);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .nav-item.active {
+      background: var(--surface-2);
+      border-color: var(--amber);
+      color: var(--text);
+    }
+    .nav-code {
+      flex: 0 0 30px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 0.70rem;
+      font-weight: 700;
+      color: var(--amber-bright);
+    }
+    .nav-label {
+      font-size: 0.79rem;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.14s ease;
+    }
+    .left-rail-card:hover .nav-label,
+    .left-rail-card.pinned .nav-label {
+      opacity: 1;
+    }
+
+    /* Toggleable section resting inside the left-hand card */
+    .rail-toggle-section {
+      padding: 8px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .rail-section-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 6px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .rail-section-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+    .rail-section-body {
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      padding: 6px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      opacity: 0;
+      transition: opacity 0.14s ease;
+    }
+    .rail-section-body.open {
+      display: flex;
+    }
+    .left-rail-card:hover .rail-section-body.open,
+    .left-rail-card.pinned .rail-section-body.open {
+      opacity: 1;
+    }
+    .rail-pin-row {
+      margin-top: auto;
+      padding: 8px 7px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Main Workspace to the right of the left card */
+    .workspace {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Square-ish Instrumentation Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 13px;
+    }
+
+    .card-title {
+      margin: 0 0 8px;
+      font-size: 0.80rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+
+    /* ALWAYS UPPER SIMULATION STAGE (Sticky top of workspace) */
+    .upper-sim-stage {
+      position: sticky;
+      top: 10px;
+      z-index: 25;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      margin-bottom: 12px;
+    }
+
+    .upper-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      margin-bottom: 9px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .upper-heading {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .upper-heading h1 {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: 0.01em;
+    }
+    .upper-heading span {
+      font-size: 0.74rem;
+      color: var(--text-dim);
+    }
+
+    .upper-grid {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 12px;
+      align-items: stretch;
+    }
+    @media (max-width: 1120px) {
+      .upper-grid { grid-template-columns: 1fr; }
+    }
+
+    .canvas-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    canvas.sim-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      cursor: crosshair;
+    }
+    .canvas-foot {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.71rem;
+      color: var(--text-dim);
+      padding: 5px 8px;
+      background: var(--bg-elevated);
+      border-top: 1px solid var(--border);
+    }
+
+    /* Telemetry Grid inside Upper Stage */
+    .telemetry-wrap {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+    @media (max-width: 780px) {
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .metric-box {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 7px 9px;
+    }
+    .metric-label {
+      font-size: 0.70rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    .metric-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 2px;
+    }
+    .metric-sub {
+      font-size: 0.69rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .bar-track {
+      height: 4px;
+      background: #2b1e16;
+      border-radius: 1px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.05s linear;
+    }
+
+    /* Lower Space Left: Controls + Plots */
+    .lower-space {
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+    .lower-space-3d {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+    @media (max-width: 1060px) {
+      .lower-space,
+      .lower-space-3d { grid-template-columns: 1fr; }
+    }
+
+    .controls-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .plots-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 820px) {
+      .plots-grid { grid-template-columns: 1fr; }
+    }
+    .plot-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 9px 11px;
+    }
+    .plot-title {
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--text-muted);
+      margin: 0 0 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+    canvas.plot-canvas {
+      display: block;
+      width: 100%;
+      height: 175px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+    }
+
+    /* Controls, Buttons, Tags */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 5px 9px;
+      border-radius: var(--radius);
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .btn:hover { background: var(--surface-hover); border-color: var(--amber); }
+    .btn.primary {
+      background: var(--amber);
+      border-color: var(--amber-bright);
+      color: #120b06;
+      font-weight: 700;
+    }
+    .btn.primary:hover { background: var(--amber-bright); }
+    .btn.active-pill {
+      background: #3d2817;
+      border-color: var(--amber-bright);
+      color: var(--amber-bright);
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 2px;
+      font-size: 0.70rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+    }
+    .tag.ok { border-color: #365e3d; color: var(--sage); background: #142217; }
+    .tag.warn { border-color: #704921; color: var(--amber-bright); background: #26180c; }
+    .tag.alert { border-color: #6f2d2d; color: var(--crimson); background: #261212; }
+    .tag.info { border-color: #2f5866; color: var(--sky); background: #111f24; }
+
+    .slider-group { margin-bottom: 9px; }
+    .slider-group:last-child { margin-bottom: 0; }
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .slider-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--amber-bright);
+      font-size: 0.75rem;
+    }
+    .slider-hint {
+      font-size: 0.69rem;
+      color: var(--text-dim);
+      margin-bottom: 2px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--amber);
+      cursor: pointer;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 4px 0;
+    }
+    .segmented {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .segmented button {
+      border: none;
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      padding: 4px 9px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .segmented button.active {
+      background: var(--amber);
+      color: #120b06;
+      font-weight: 700;
+    }
+
+    /* Guide Tab */
+    .ref-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 12px;
+    }
+    .eq-box {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--amber);
+      padding: 8px 11px;
+      border-radius: 2px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.80rem;
+      margin: 8px 0;
+      color: var(--text);
+    }
+    table.info-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+    table.info-table th, table.info-table td {
+      border-bottom: 1px solid var(--border);
+      padding: 7px 8px;
+      text-align: left;
+    }
+    table.info-table th {
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- =================================================================== -->
+    <!-- LEFT-HAND HOVER-EXTENDING NAVIGATION & TOGGLEABLE SECTION CARD       -->
+    <!-- =================================================================== -->
+    <aside class="left-rail-slot">
+      <div class="left-rail-card" id="left-rail-card">
+        <div class="rail-head">
+          <div class="rail-mark">P24</div>
+          <div class="rail-title-wrap">
+            <div class="rail-title">Reaction Wheel Lab</div>
+            <div class="rail-sub">Hover or pin to expand</div>
+          </div>
+        </div>
+
+        <nav class="rail-nav" aria-label="Simulation Modes">
+          <button class="nav-item active" data-tab="tab-1axis" title="1-Axis Interactive Lab">
+            <span class="nav-code">1X</span>
+            <span class="nav-label">1-Axis Interactive Lab</span>
+          </button>
+          <button class="nav-item" data-tab="tab-3axis" title="3-Axis CubeSat (X/Y/Z)">
+            <span class="nav-code">3X</span>
+            <span class="nav-label">3-Axis CubeSat (X/Y/Z)</span>
+          </button>
+          <button class="nav-item" data-tab="tab-guide" title="FBDs, Equations & Guide">
+            <span class="nav-code">EQ</span>
+            <span class="nav-label">FBDs, Equations &amp; Guide</span>
+          </button>
+        </nav>
+
+        <!-- Toggleable section inside the hover-extending left card -->
+        <div class="rail-toggle-section">
+          <button id="btn-rail-toggle" class="rail-section-btn" type="button" title="Toggle Quick Tools">
+            <span class="nav-code">++</span>
+            <span class="nav-label">Quick Presets &amp; Tools</span>
+          </button>
+          <div id="rail-toggle-body" class="rail-section-body open">
+            <button class="btn active-pill" data-preset="critical" style="text-align:left;">Critical (ζ=1.00)</button>
+            <button class="btn" data-preset="under" style="text-align:left;">Underdamped (ζ=0.35)</button>
+            <button class="btn" data-preset="over" style="text-align:left;">Overdamped (ζ=1.80)</button>
+            <button class="btn" data-preset="openloop" style="text-align:left;">Open-Loop Spin-Up</button>
+            <button class="btn" data-preset="torquesat" style="text-align:left;">Torque Sat (120°)</button>
+            <button class="btn" data-preset="speedsat" style="text-align:left;">Speed Sat Demo</button>
+          </div>
+        </div>
+
+        <div class="rail-pin-row">
+          <button id="btn-rail-pin" class="rail-section-btn" type="button" title="Pin Sidebar Open">
+            <span class="nav-code">PIN</span>
+            <span class="nav-label">Pin Menu Open</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- =================================================================== -->
+    <!-- MAIN WORKSPACE                                                      -->
+    <!-- =================================================================== -->
+    <div class="workspace">
+      <!-- TAB 1: 1-AXIS INTERACTIVE LAB -->
+      <section id="tab-1axis" class="tab-panel active">
+        <!-- ALWAYS IN THE UPPER PART OF SCREEN -->
+        <div class="upper-sim-stage">
+          <div class="upper-bar">
+            <div class="upper-heading">
+              <h1>1-Axis Attitude Mechanism</h1>
+              <span>Blender CAD: I<sub>b</sub> = 0.00675 kg·m² · I<sub>w</sub> = 0.000642 kg·m²</span>
+            </div>
+            <div class="btn-row">
+              <button id="btn-play" class="btn primary">Pause</button>
+              <button id="btn-reset" class="btn">Reset t=0</button>
+              <button id="btn-speed" class="btn mono">1.0×</button>
+              <span id="time-badge" class="tag info mono">t = 0.00 s</span>
+              <span id="sim-status-badge" class="tag ok">Running</span>
+            </div>
+          </div>
+
+          <div class="upper-grid">
+            <div class="canvas-box">
+              <canvas id="canvas-1axis" class="sim-canvas" width="520" height="310"></canvas>
+              <div class="canvas-foot">
+                <span>Click/drag ring to aim θ<sub>ref</sub></span>
+                <span><strong style="color:var(--sage);">+τ<sub>m</sub></strong> wheel · <strong style="color:var(--crimson);">−τ<sub>m</sub></strong> body · <strong style="color:var(--violet);">τ<sub>d</sub></strong> ext</span>
+              </div>
+            </div>
+
+            <div class="telemetry-wrap">
+              <div class="metrics-grid">
+                <div class="metric-box">
+                  <div class="metric-label">Body Angle θ</div>
+                  <div class="metric-value" id="m-theta">0.0°</div>
+                  <div class="metric-sub" id="m-err">Err +45.0° · ω<sub>b</sub> 0.00 rad/s</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">Wheel Speed ω<sub>w,rel</sub></div>
+                  <div class="metric-value" id="m-ww">0.00 rad/s</div>
+                  <div class="metric-sub" id="m-ww-rpm">0 RPM (0%)</div>
+                  <div class="bar-track"><div id="bar-ww" class="bar-fill" style="background:var(--amber);"></div></div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">Motor Torque τ<sub>m</sub></div>
+                  <div class="metric-value" id="m-tau">0.00 mN·m</div>
+                  <div class="metric-sub" id="m-power">Power 0.0 mW</div>
+                  <div class="bar-track"><div id="bar-tau" class="bar-fill" style="background:var(--violet);"></div></div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">Damping Ratio ζ</div>
+                  <div class="metric-value" id="m-zeta">ζ = 1.00</div>
+                  <div class="metric-sub" id="m-wn">ω<sub>n</sub> 1.80 · t<sub>s</sub> ≈ 3.24 s</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">Regime</div>
+                  <div style="margin-top:4px;"><span id="regime-badge" class="tag ok">Critically Damped</span></div>
+                  <div class="metric-sub" id="sat-alert" style="color:var(--crimson); display:none; font-weight:700;"></div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">Conservation L<sub>total</sub></div>
+                  <div class="metric-value" id="m-ltot" style="color:var(--sage);">+0.000 mN·m·s</div>
+                  <div class="metric-sub" id="m-lparts">L<sub>b</sub> 0.00 · L<sub>w</sub> 0.00</div>
+                </div>
+              </div>
+
+              <div class="btn-row" style="justify-content:space-between; align-items:center;">
+                <div class="btn-row">
+                  <button id="btn-pulse" class="btn">Pulse −6 mN·m (2s)</button>
+                  <button id="btn-desat" class="btn">Momentum Dump (2s)</button>
+                </div>
+                <label class="toggle-row" style="gap:8px; padding:0;">
+                  <span>FBD Arrows</span>
+                  <input id="chk-arrows" type="checkbox" checked />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- REMAINING SPACE BELOW: ALL CONTROLS & 4 LIVE PLOTS -->
+        <div class="lower-space">
+          <div class="controls-stack">
+            <div class="card">
+              <div class="card-title">
+                <span>Controller &amp; Target</span>
+                <button id="btn-auto-kd" class="btn" type="button">Auto Critical K<sub>d</sub></button>
+              </div>
+
+              <div class="toggle-row" style="margin-bottom:6px;">
+                <span>Control Law</span>
+                <div class="segmented">
+                  <button id="mode-pd" class="active" type="button">PD Loop</button>
+                  <button id="mode-ol" type="button">Open-Loop</button>
+                </div>
+              </div>
+
+              <div class="slider-group" id="grp-target">
+                <div class="slider-header">
+                  <span>Target Angle θ<sub>ref</sub></span>
+                  <span class="slider-val" id="val-theta-ref">45.0°</span>
+                </div>
+                <input id="sl-theta-ref" type="range" min="-180" max="180" step="1" value="45" />
+              </div>
+
+              <div class="slider-group" id="grp-open-tau" style="display:none;">
+                <div class="slider-header">
+                  <span>Motor Torque τ<sub>m</sub></span>
+                  <span class="slider-val" id="val-open-tau">+10.0 mN·m</span>
+                </div>
+                <input id="sl-open-tau" type="range" min="-30" max="30" step="0.5" value="10" />
+              </div>
+
+              <div class="slider-group" id="grp-kp">
+                <div class="slider-header">
+                  <span>Proportional Gain K<sub>p</sub></span>
+                  <span class="slider-val" id="val-kp">0.02187 N·m/rad</span>
+                </div>
+                <div class="slider-hint">Spring stiffness toward target angle</div>
+                <input id="sl-kp" type="range" min="0.002" max="0.100" step="0.0005" value="0.02187" />
+              </div>
+
+              <div class="slider-group" id="grp-kd">
+                <div class="slider-header">
+                  <span>Derivative Gain K<sub>d</sub></span>
+                  <span class="slider-val" id="val-kd">0.02430 N·m·s/rad</span>
+                </div>
+                <div class="slider-hint">Rotational damping to eliminate overshoot</div>
+                <input id="sl-kd" type="range" min="0.000" max="0.065" step="0.0005" value="0.02430" />
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">
+                <span>Physical Parameters &amp; Limits</span>
+                <button id="btn-reset-cad" class="btn" type="button">CAD Defaults</button>
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-header">
+                  <span>Body Inertia I<sub>b</sub></span>
+                  <span class="slider-val" id="val-ib">0.00675 kg·m²</span>
+                </div>
+                <input id="sl-ib" type="range" min="0.002" max="0.020" step="0.00025" value="0.00675" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-header">
+                  <span>Wheel Inertia I<sub>w</sub></span>
+                  <span class="slider-val" id="val-iw">0.000642 kg·m²</span>
+                </div>
+                <input id="sl-iw" type="range" min="0.0002" max="0.0020" step="0.00002" value="0.00064248" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-header">
+                  <span>Max Motor Torque τ<sub>max</sub></span>
+                  <span class="slider-val" id="val-tmax">30 mN·m</span>
+                </div>
+                <input id="sl-tmax" type="range" min="5" max="80" step="1" value="30" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-header">
+                  <span>Max Wheel Speed ω<sub>w,max</sub></span>
+                  <span class="slider-val" id="val-wmax">30 rad/s (286 RPM)</span>
+                </div>
+                <input id="sl-wmax" type="range" min="10" max="100" step="1" value="30" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-header">
+                  <span>Steady Disturbance τ<sub>d</sub></span>
+                  <span class="slider-val" id="val-td">0.0 mN·m</span>
+                </div>
+                <input id="sl-td" type="range" min="-10" max="10" step="0.5" value="0" />
+              </div>
+            </div>
+          </div>
+
+          <div class="plots-grid">
+            <div class="plot-card">
+              <div class="plot-title"><span>1. Body Angle θ(t)</span><span>deg</span></div>
+              <canvas id="plot-angle" class="plot-canvas"></canvas>
+            </div>
+            <div class="plot-card">
+              <div class="plot-title"><span>2. Speeds ω<sub>b</sub> &amp; ω<sub>w</sub></span><span>rad/s</span></div>
+              <canvas id="plot-speeds" class="plot-canvas"></canvas>
+            </div>
+            <div class="plot-card">
+              <div class="plot-title"><span>3. Torques τ<sub>m</sub> &amp; τ<sub>d</sub></span><span>mN·m</span></div>
+              <canvas id="plot-torque" class="plot-canvas"></canvas>
+            </div>
+            <div class="plot-card">
+              <div class="plot-title"><span>4. Angular Momentum</span><span>mN·m·s</span></div>
+              <canvas id="plot-momentum" class="plot-canvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 3-AXIS CUBESAT SIMULATOR -->
+      <section id="tab-3axis" class="tab-panel">
+        <!-- Upper Sticky Simulation Stage -->
+        <div class="upper-sim-stage">
+          <div class="upper-bar">
+            <div class="upper-heading">
+              <h1>3-Axis CubeSat Attitude (X / Y / Z Wheels)</h1>
+              <span>Drag inside viewport to orbit · Full 3D Quaternion Newton-Euler</span>
+            </div>
+            <div class="btn-row">
+              <button class="btn primary" id="btn-3d-combo">3-Axis Loop Demo</button>
+              <button class="btn" id="btn-3d-reset">Home (0,0,0)</button>
+              <span id="badge-3d-demo" class="tag info">Interactive</span>
+            </div>
+          </div>
+
+          <div class="upper-grid">
+            <div class="canvas-box">
+              <canvas id="canvas-3axis" class="sim-canvas" width="600" height="360"></canvas>
+              <div class="canvas-foot">
+                <span>Drag to orbit camera</span>
+                <span><strong style="color:var(--crimson);">X-Roll</strong> · <strong style="color:var(--sage);">Y-Pitch</strong> · <strong style="color:var(--amber-bright);">Z-Yaw</strong></span>
+              </div>
+            </div>
+
+            <div class="telemetry-wrap">
+              <div class="metrics-grid" style="grid-template-columns:repeat(2,1fr);">
+                <div class="metric-box">
+                  <div class="metric-label" style="color:var(--crimson);">X-Wheel (Roll · Ø48×14)</div>
+                  <div class="metric-value" id="m-3d-wx">0.0 rad/s</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label" style="color:var(--sage);">Y-Wheel (Pitch · Ø48×14)</div>
+                  <div class="metric-value" id="m-3d-wy">0.0 rad/s</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label" style="color:var(--amber-bright);">Z-Wheel (Yaw · Ø80×20)</div>
+                  <div class="metric-value" id="m-3d-wz">0.0 rad/s</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">3D Conservation ||L<sub>inertial</sub>||</div>
+                  <div class="metric-value" id="m-3d-ltot" style="color:var(--sage);">0.00e0 N·m·s</div>
+                </div>
+              </div>
+
+              <div class="btn-row">
+                <button class="btn" id="btn-3d-roll">Command Roll +60°</button>
+                <button class="btn" id="btn-3d-pitch">Command Pitch +60°</button>
+                <button class="btn" id="btn-3d-yaw">Command Yaw +90°</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lower Space: 3-Axis Sliders + CAD Inertia & Telemetry -->
+        <div class="lower-space-3d">
+          <div class="card">
+            <div class="card-title"><span>3-Axis Attitude Target Sliders</span></div>
+            <div class="slider-group">
+              <div class="slider-header">
+                <span style="color:var(--crimson);">Target Roll φ (X-axis)</span>
+                <span class="slider-val" id="val-3d-roll">0°</span>
+              </div>
+              <input id="sl-3d-roll" type="range" min="-120" max="120" step="1" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-header">
+                <span style="color:var(--sage);">Target Pitch θ (Y-axis)</span>
+                <span class="slider-val" id="val-3d-pitch">0°</span>
+              </div>
+              <input id="sl-3d-pitch" type="range" min="-85" max="85" step="1" value="0" />
+            </div>
+            <div class="slider-group">
+              <div class="slider-header">
+                <span style="color:var(--amber-bright);">Target Yaw ψ (Z-axis)</span>
+                <span class="slider-val" id="val-3d-yaw">0°</span>
+              </div>
+              <input id="sl-3d-yaw" type="range" min="-180" max="180" step="1" value="0" />
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>3-Axis CAD Inertia &amp; Quaternion State</span></div>
+            <div class="eq-box" style="margin-bottom:8px;">
+              <strong>Blender CubeSat (100 × 100 × 150 mm):</strong><br/>
+              I<sub>xx</sub> = I<sub>yy</sub> = 0.010969 kg·m² · I<sub>zz</sub> = 0.006750 kg·m²<br/>
+              I<sub>w,x</sub> = I<sub>w,y</sub> = 0.000058 kg·m² · I<sub>w,z</sub> = 0.000642 kg·m²
+            </div>
+            <div class="eq-box" style="border-left-color:var(--sage); margin-bottom:0;">
+              <strong>Live Body Angular Rates ω<sub>b</sub> (rad/s):</strong>
+              <span id="m-3d-body-rates">0.000, 0.000, 0.000</span><br/>
+              <strong>Attitude Quaternion q:</strong>
+              <span id="m-3d-quat">[1.000, 0.000, 0.000, 0.000]</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: FBDs & EQUATIONS -->
+      <section id="tab-guide" class="tab-panel">
+        <div class="ref-grid">
+          <div class="card">
+            <div class="card-title"><span>Signed Equations from the Three FBDs</span></div>
+            <div class="eq-box">
+              <strong>FBD 1 (Reaction Wheel Alone):</strong><br/>
+              I<sub>w</sub> · dω<sub>w</sub>/dt = +τ<sub>m</sub>
+            </div>
+            <div class="eq-box" style="border-left-color:var(--crimson);">
+              <strong>FBD 2 (Spacecraft Body Alone):</strong><br/>
+              I<sub>b</sub> · d²θ/dt² = I<sub>b</sub> · dω<sub>b</sub>/dt = −τ<sub>m</sub> + τ<sub>d</sub>
+            </div>
+            <div class="eq-box" style="border-left-color:var(--sage);">
+              <strong>FBD 3 (Combined System — OpenStax 11.2):</strong><br/>
+              d/dt(I<sub>b</sub>ω<sub>b</sub> + I<sub>w</sub>ω<sub>w</sub>) = τ<sub>d</sub><br/>
+              τ<sub>d</sub> = 0 ⇒ L<sub>total</sub> = I<sub>b</sub>ω<sub>b</sub> + I<sub>w</sub>ω<sub>w</sub> = const
+            </div>
+            <div class="eq-box" style="border-left-color:var(--violet);">
+              <strong>PD Control Law:</strong><br/>
+              τ<sub>m,cmd</sub> = −[K<sub>p</sub>(θ<sub>ref</sub> − θ) − K<sub>d</sub>ω<sub>b</sub>]<br/>
+              ω<sub>n</sub> = √(K<sub>p</sub> / I<sub>b</sub>), &nbsp; ζ = K<sub>d</sub> / (2√(K<sub>p</sub> I<sub>b</sub>))
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>Blender CAD Defaults &amp; Parameter Guide</span></div>
+            <table class="info-table">
+              <thead><tr><th>Parameter</th><th>Value</th><th>Effect</th></tr></thead>
+              <tbody>
+                <tr><td>Spacecraft Body (Al 6061-T6)</td><td class="mono">0.00675 kg·m²</td><td>100×100×150 mm bus inertia about Z</td></tr>
+                <tr><td>Yaw Wheel Z (SS 304)</td><td class="mono">0.000642 kg·m²</td><td>Ø80×20 mm flywheel; I<sub>b</sub>/I<sub>w</sub> = 10.51</td></tr>
+                <tr><td>Roll / Pitch Wheels X, Y</td><td class="mono">0.0000583 kg·m²</td><td>Ø48×14 mm flywheels for 3-axis control</td></tr>
+                <tr><td>Proportional Gain K<sub>p</sub></td><td class="mono">0.02187 N·m/rad</td><td>Restoring stiffness toward θ<sub>ref</sub></td></tr>
+                <tr><td>Derivative Gain K<sub>d</sub></td><td class="mono">0.02430 N·m·s/rad</td><td>Critical damping brake (ζ = 1.00)</td></tr>
+                <tr><td>Motor Torque / Speed Limits</td><td class="mono">30 mN·m / 30 rad/s</td><td>Saturation limits requiring momentum dump</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // LEFT RAIL INTERACTION & TAB SWITCHING
+    // =========================================================================
+    const el = (id) => document.getElementById(id);
+
+    document.querySelectorAll(".nav-item[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav-item[data-tab]").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        el(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    el("btn-rail-toggle").addEventListener("click", () => {
+      el("rail-toggle-body").classList.toggle("open");
+    });
+
+    el("btn-rail-pin").addEventListener("click", () => {
+      const card = el("left-rail-card");
+      const shell = document.querySelector(".app-shell");
+      const pinned = card.classList.toggle("pinned");
+      if (shell) shell.classList.toggle("rail-pinned", pinned);
+      el("btn-rail-pin").querySelector(".nav-label").textContent =
+        pinned ? "Unpin Menu" : "Pin Menu Open";
+    });
+
+    // =========================================================================
+    // 1-AXIS PHYSICS ENGINE (Exact FBD 1-3 RK4)
+    // =========================================================================
+    const RAD2DEG = 180 / Math.PI;
+    const DEG2RAD = Math.PI / 180;
+    const RAD2RPM = 60 / (2 * Math.PI);
+    const SPEED_BAND = 0.05;
+
+    const sim1 = {
+      running: true,
+      speedMult: 1.0,
+      mode: "pd",
+      showArrows: true,
+
+      ib: 0.00675000,
+      iw: 0.00064248,
+      thetaRefRad: 45 * DEG2RAD,
+      openTorqueNm: 0.010,
+      kp: 0.02187,
+      kd: 0.02430,
+      tauMax: 0.030,
+      omegaWMax: 30.0,
+      tauDistSteady: 0.0,
+
+      pulseLeft: 0.0,
+      pulseVal: 0.0,
+      desatLeft: 0.0,
+      desatVal: -0.013,
+
+      t: 0.0,
+      theta: 0.0,
+      omegaB: 0.0,
+      omegaW: 0.0,
+      thetaW: 0.0,
+      tauM: 0.0,
+      tauD: 0.0,
+
+      history: [],
+      maxWindow: 12.0,
+    };
+
+    function applyActuatorLimits1(tauCmd, omegaW, omegaB) {
+      let tau = Math.max(-sim1.tauMax, Math.min(sim1.tauMax, tauCmd));
+      const omegaRel = omegaW - omegaB;
+      if (omegaRel > 0 && tau > 0) {
+        tau *= Math.max(0, Math.min(1, (sim1.omegaWMax - omegaRel) / SPEED_BAND));
+      } else if (omegaRel < 0 && tau < 0) {
+        tau *= Math.max(0, Math.min(1, (sim1.omegaWMax + omegaRel) / SPEED_BAND));
+      }
+      return tau;
+    }
+
+    function currentDisturbance1() {
+      let td = sim1.tauDistSteady;
+      if (sim1.pulseLeft > 0) td += sim1.pulseVal;
+      if (sim1.desatLeft > 0) td += sim1.desatVal;
+      return td;
+    }
+
+    function computeTauM1(theta, omegaB, omegaW) {
+      const cmd = sim1.mode === "openloop"
+        ? sim1.openTorqueNm
+        : -(sim1.kp * (sim1.thetaRefRad - theta) - sim1.kd * omegaB);
+      return applyActuatorLimits1(cmd, omegaW, omegaB);
+    }
+
+    function stepRK4_1Axis(dt) {
+      const td = currentDisturbance1();
+      function deriv(th, wb, ww) {
+        const tm = computeTauM1(th, wb, ww);
+        return [wb, (-tm + td) / sim1.ib, (+tm) / sim1.iw, ww];
+      }
+      const k1 = deriv(sim1.theta, sim1.omegaB, sim1.omegaW);
+      const k2 = deriv(sim1.theta + 0.5*dt*k1[0], sim1.omegaB + 0.5*dt*k1[1], sim1.omegaW + 0.5*dt*k1[2]);
+      const k3 = deriv(sim1.theta + 0.5*dt*k2[0], sim1.omegaB + 0.5*dt*k2[1], sim1.omegaW + 0.5*dt*k2[2]);
+      const k4 = deriv(sim1.theta + dt*k3[0], sim1.omegaB + dt*k3[1], sim1.omegaW + dt*k3[2]);
+
+      sim1.theta += (dt / 6) * (k1[0] + 2*k2[0] + 2*k3[0] + k4[0]);
+      sim1.omegaB += (dt / 6) * (k1[1] + 2*k2[1] + 2*k3[1] + k4[1]);
+      sim1.omegaW += (dt / 6) * (k1[2] + 2*k2[2] + 2*k3[2] + k4[2]);
+      sim1.thetaW += (dt / 6) * (k1[3] + 2*k2[3] + 2*k3[3] + k4[3]);
+
+      sim1.t += dt;
+      if (sim1.pulseLeft > 0) sim1.pulseLeft = Math.max(0, sim1.pulseLeft - dt);
+      if (sim1.desatLeft > 0) sim1.desatLeft = Math.max(0, sim1.desatLeft - dt);
+      sim1.tauM = computeTauM1(sim1.theta, sim1.omegaB, sim1.omegaW);
+      sim1.tauD = currentDisturbance1();
+    }
+
+    function recordHistory1() {
+      const lb = sim1.ib * sim1.omegaB;
+      const lw = sim1.iw * sim1.omegaW;
+      sim1.history.push({
+        t: sim1.t,
+        thetaDeg: sim1.theta * RAD2DEG,
+        wb: sim1.omegaB,
+        ww: sim1.omegaW,
+        tauM_mNm: sim1.tauM * 1000,
+        tauD_mNm: sim1.tauD * 1000,
+        lb_mNms: lb * 1000,
+        lw_mNms: lw * 1000,
+        ltot_mNms: (lb + lw) * 1000,
+      });
+      const cutoff = sim1.t - sim1.maxWindow;
+      while (sim1.history.length > 2 && sim1.history[0].t < cutoff) sim1.history.shift();
+    }
+
+    function resetSim1() {
+      sim1.t = 0; sim1.theta = 0; sim1.omegaB = 0; sim1.omegaW = 0; sim1.thetaW = 0;
+      sim1.pulseLeft = 0; sim1.desatLeft = 0;
+      sim1.tauM = computeTauM1(0, 0, 0);
+      sim1.tauD = sim1.tauDistSteady;
+      sim1.history = [];
+      recordHistory1();
+    }
+
+    function syncSlidersToUI1() {
+      el("sl-theta-ref").value = Math.round(sim1.thetaRefRad * RAD2DEG);
+      el("val-theta-ref").textContent = `${(sim1.thetaRefRad * RAD2DEG).toFixed(1)}°`;
+      el("sl-open-tau").value = (sim1.openTorqueNm * 1000).toFixed(1);
+      el("val-open-tau").textContent = `${sim1.openTorqueNm >= 0 ? "+" : ""}${(sim1.openTorqueNm * 1000).toFixed(1)} mN·m`;
+      el("sl-kp").value = sim1.kp.toFixed(5);
+      el("val-kp").textContent = `${sim1.kp.toFixed(5)} N·m/rad`;
+      el("sl-kd").value = sim1.kd.toFixed(5);
+      el("val-kd").textContent = `${sim1.kd.toFixed(5)} N·m·s/rad`;
+      el("sl-ib").value = sim1.ib.toFixed(5);
+      el("val-ib").textContent = `${sim1.ib.toFixed(5)} kg·m²`;
+      el("sl-iw").value = sim1.iw.toFixed(6);
+      el("val-iw").textContent = `${sim1.iw.toFixed(6)} kg·m²`;
+      el("sl-tmax").value = Math.round(sim1.tauMax * 1000);
+      el("val-tmax").textContent = `${Math.round(sim1.tauMax * 1000)} mN·m`;
+      el("sl-wmax").value = Math.round(sim1.omegaWMax);
+      el("val-wmax").textContent = `${Math.round(sim1.omegaWMax)} rad/s (${Math.round(sim1.omegaWMax * RAD2RPM)} RPM)`;
+      el("sl-td").value = (sim1.tauDistSteady * 1000).toFixed(1);
+      el("val-td").textContent = `${sim1.tauDistSteady >= 0 ? "+" : ""}${(sim1.tauDistSteady * 1000).toFixed(1)} mN·m`;
+
+      const isPD = sim1.mode === "pd";
+      el("mode-pd").classList.toggle("active", isPD);
+      el("mode-ol").classList.toggle("active", !isPD);
+      el("grp-target").style.display = isPD ? "block" : "none";
+      el("grp-kp").style.display = isPD ? "block" : "none";
+      el("grp-kd").style.display = isPD ? "block" : "none";
+      el("grp-open-tau").style.display = isPD ? "none" : "block";
+      el("btn-auto-kd").style.display = isPD ? "inline-block" : "none";
+    }
+
+    el("sl-theta-ref").addEventListener("input", (e) => { sim1.thetaRefRad = parseFloat(e.target.value) * DEG2RAD; syncSlidersToUI1(); });
+    el("sl-open-tau").addEventListener("input", (e) => { sim1.openTorqueNm = parseFloat(e.target.value) / 1000; syncSlidersToUI1(); });
+    el("sl-kp").addEventListener("input", (e) => { sim1.kp = parseFloat(e.target.value); syncSlidersToUI1(); });
+    el("sl-kd").addEventListener("input", (e) => { sim1.kd = parseFloat(e.target.value); syncSlidersToUI1(); });
+    el("sl-ib").addEventListener("input", (e) => { sim1.ib = parseFloat(e.target.value); syncSlidersToUI1(); });
+    el("sl-iw").addEventListener("input", (e) => { sim1.iw = parseFloat(e.target.value); syncSlidersToUI1(); });
+    el("sl-tmax").addEventListener("input", (e) => { sim1.tauMax = parseFloat(e.target.value) / 1000; syncSlidersToUI1(); });
+    el("sl-wmax").addEventListener("input", (e) => { sim1.omegaWMax = parseFloat(e.target.value); syncSlidersToUI1(); });
+    el("sl-td").addEventListener("input", (e) => { sim1.tauDistSteady = parseFloat(e.target.value) / 1000; syncSlidersToUI1(); });
+
+    el("btn-play").addEventListener("click", () => {
+      sim1.running = !sim1.running;
+      el("btn-play").textContent = sim1.running ? "Pause" : "Play";
+      el("sim-status-badge").textContent = sim1.running ? "Running" : "Paused";
+      el("sim-status-badge").className = sim1.running ? "tag ok" : "tag warn";
+    });
+    el("btn-reset").addEventListener("click", () => resetSim1());
+    el("btn-speed").addEventListener("click", () => {
+      const speeds = [0.5, 1.0, 2.0];
+      sim1.speedMult = speeds[(speeds.indexOf(sim1.speedMult) + 1) % speeds.length];
+      el("btn-speed").textContent = `${sim1.speedMult.toFixed(1)}×`;
+    });
+    el("mode-pd").addEventListener("click", () => { sim1.mode = "pd"; syncSlidersToUI1(); });
+    el("mode-ol").addEventListener("click", () => { sim1.mode = "openloop"; syncSlidersToUI1(); });
+    el("chk-arrows").addEventListener("change", (e) => { sim1.showArrows = e.target.checked; });
+
+    el("btn-auto-kd").addEventListener("click", () => {
+      sim1.kd = 2.0 * Math.sqrt(sim1.kp * sim1.ib);
+      syncSlidersToUI1();
+    });
+    el("btn-reset-cad").addEventListener("click", () => {
+      sim1.ib = 0.00675; sim1.iw = 0.00064248; sim1.tauMax = 0.030; sim1.omegaWMax = 30.0;
+      syncSlidersToUI1();
+    });
+    el("btn-pulse").addEventListener("click", () => { sim1.pulseVal = -0.006; sim1.pulseLeft = 2.0; });
+    el("btn-desat").addEventListener("click", () => {
+      sim1.desatVal = sim1.omegaW >= 0 ? -0.013 : 0.013;
+      sim1.desatLeft = 2.2;
+    });
+
+    // Presets inside left expandable card
+    document.querySelectorAll("#rail-toggle-body button[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#rail-toggle-body button[data-preset]").forEach((b) => b.classList.remove("active-pill"));
+        btn.classList.add("active-pill");
+        const p = btn.dataset.preset;
+        sim1.ib = 0.00675; sim1.iw = 0.00064248; sim1.tauMax = 0.030; sim1.omegaWMax = 30.0; sim1.tauDistSteady = 0.0;
+        if (p === "critical") {
+          sim1.mode = "pd"; sim1.thetaRefRad = 45 * DEG2RAD; sim1.kp = 0.02187; sim1.kd = 0.02430;
+        } else if (p === "under") {
+          sim1.mode = "pd"; sim1.thetaRefRad = 45 * DEG2RAD; sim1.kp = 0.02187; sim1.kd = 0.008505;
+        } else if (p === "over") {
+          sim1.mode = "pd"; sim1.thetaRefRad = 45 * DEG2RAD; sim1.kp = 0.02187; sim1.kd = 0.04374;
+        } else if (p === "openloop") {
+          sim1.mode = "openloop"; sim1.openTorqueNm = 0.010;
+        } else if (p === "torquesat") {
+          sim1.mode = "pd"; sim1.thetaRefRad = 120 * DEG2RAD; sim1.kp = 0.08748; sim1.kd = 0.04860;
+        } else if (p === "speedsat") {
+          sim1.mode = "pd"; sim1.thetaRefRad = 45 * DEG2RAD; sim1.kp = 0.02187; sim1.kd = 0.02430; sim1.tauDistSteady = 0.005;
+        }
+        // Switch automatically to 1-axis view when selecting a 1-axis preset
+        document.querySelectorAll(".nav-item[data-tab]").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((tp) => tp.classList.remove("active"));
+        document.querySelector('.nav-item[data-tab="tab-1axis"]').classList.add("active");
+        el("tab-1axis").classList.add("active");
+
+        sim1.running = true;
+        el("btn-play").textContent = "Pause";
+        el("sim-status-badge").textContent = "Running";
+        el("sim-status-badge").className = "tag ok";
+        syncSlidersToUI1();
+        resetSim1();
+      });
+    });
+
+    // Click/drag compass ring
+    const canvas1 = el("canvas-1axis");
+    let draggingRing = false;
+    function setAngleFromPointer(evt) {
+      if (sim1.mode !== "pd") return;
+      const rect = canvas1.getBoundingClientRect();
+      const px = (evt.clientX - rect.left) * (canvas1.width / rect.width);
+      const py = (evt.clientY - rect.top) * (canvas1.height / rect.height);
+      sim1.thetaRefRad = Math.atan2(-(py - canvas1.height * 0.5), px - canvas1.width * 0.5);
+      syncSlidersToUI1();
+    }
+    canvas1.addEventListener("pointerdown", (e) => { draggingRing = true; setAngleFromPointer(e); });
+    window.addEventListener("pointermove", (e) => { if (draggingRing) setAngleFromPointer(e); });
+    window.addEventListener("pointerup", () => { draggingRing = false; });
+
+    function drawCurvedArrow(ctx, cx, cy, radius, startAngleMath, deltaAngleMath, color, lw, label) {
+      if (Math.abs(deltaAngleMath) < 0.05) return;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = lw;
+      const a0 = -startAngleMath;
+      const a1 = -(startAngleMath + deltaAngleMath);
+      const ccwCanvas = deltaAngleMath > 0;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, a0, a1, ccwCanvas);
+      ctx.stroke();
+
+      const ex = cx + radius * Math.cos(a1);
+      const ey = cy + radius * Math.sin(a1);
+      const tangent = ccwCanvas ? (a1 - Math.PI / 2) : (a1 + Math.PI / 2);
+      const headLen = 8;
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex - headLen * Math.cos(tangent - 0.42), ey - headLen * Math.sin(tangent - 0.42));
+      ctx.lineTo(ex - headLen * Math.cos(tangent + 0.42), ey - headLen * Math.sin(tangent + 0.42));
+      ctx.closePath();
+      ctx.fill();
+
+      if (label) {
+        const am = 0.5 * (a0 + a1);
+        ctx.font = "bold 11px ui-monospace, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, cx + (radius + 14) * Math.cos(am), cy + (radius + 14) * Math.sin(am));
+      }
+      ctx.restore();
+    }
+
+    function render1AxisScene() {
+      const ctx = canvas1.getContext("2d");
+      const W = canvas1.width, H = canvas1.height;
+      const cx = W * 0.5, cy = H * 0.5;
+      ctx.fillStyle = "#0f0906";
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle dark-brown grid
+      ctx.strokeStyle = "#221710";
+      ctx.lineWidth = 1;
+      for (let x = 26; x < W; x += 26) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 26; y < H; y += 26) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+      // Inertial degree ring
+      const ringR = 118;
+      ctx.strokeStyle = "#4e382a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR, 0, 2 * Math.PI);
+      ctx.stroke();
+
+      ctx.font = "600 10px ui-monospace, monospace";
+      ctx.fillStyle = "#9c8b7b";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let deg = 0; deg < 360; deg += 30) {
+        const rad = -deg * DEG2RAD;
+        const inner = deg % 90 === 0 ? ringR - 7 : ringR - 4;
+        ctx.strokeStyle = deg === 0 ? "#5aa9c4" : "#5e4535";
+        ctx.lineWidth = deg % 90 === 0 ? 2 : 1;
+        ctx.beginPath();
+        ctx.moveTo(cx + inner * Math.cos(rad), cy + inner * Math.sin(rad));
+        ctx.lineTo(cx + (ringR + 4) * Math.cos(rad), cy + (ringR + 4) * Math.sin(rad));
+        ctx.stroke();
+        if (deg % 90 === 0) {
+          const labelDeg = deg === 270 ? "-90°" : `${deg}°`;
+          ctx.fillText(labelDeg, cx + (ringR + 18) * Math.cos(rad), cy + (ringR + 18) * Math.sin(rad));
+        }
+      }
+
+      if (sim1.mode === "pd") {
+        const rAng = -sim1.thetaRefRad;
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = "#5aa9c4";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + (ringR - 5) * Math.cos(rAng), cy + (ringR - 5) * Math.sin(rAng));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#5aa9c4";
+        ctx.fillRect(cx + ringR * Math.cos(rAng) - 4, cy + ringR * Math.sin(rAng) - 4, 8, 8);
+        ctx.restore();
+      }
+
+      // Spacecraft Body (square corners!)
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-sim1.theta);
+
+      // Solar arrays
+      ctx.fillStyle = "#2b4d82";
+      ctx.fillRect(-58, -42, 5, 84);
+      ctx.fillRect(-42, -58, 84, 5);
+
+      ctx.fillStyle = "#261b14";
+      ctx.strokeStyle = "#b09e8e";
+      ctx.lineWidth = 2.8;
+      ctx.fillRect(-52, -52, 104, 104);
+      ctx.strokeRect(-52, -52, 104, 104);
+
+      // Corner rails
+      ctx.fillStyle = "#8a7868";
+      [[-52, -52], [44, -52], [44, 44], [-52, 44]].forEach(([rx, ry]) => ctx.fillRect(rx, ry, 8, 8));
+
+      // Boresight pointer
+      ctx.fillStyle = "#5aa9c4";
+      ctx.fillRect(34, -4, 24, 8);
+      ctx.restore();
+
+      // Reaction Wheel
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-sim1.thetaW);
+      ctx.fillStyle = "#483a31";
+      ctx.strokeStyle = "#c9baa9";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 38, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#b09e8e";
+      for (let k = 0; k < 6; k++) {
+        const a = (k + 0.5) * (Math.PI / 3);
+        ctx.beginPath();
+        ctx.arc(24 * Math.cos(a), 24 * Math.sin(a), 2.3, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#d9822b";
+      ctx.fillRect(9, -3, 27, 6);
+      ctx.fillStyle = "#b5852e";
+      ctx.beginPath();
+      ctx.arc(0, 0, 10, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.fillStyle = "#1c130d";
+      ctx.beginPath();
+      ctx.arc(0, 0, 4, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.restore();
+
+      if (sim1.showArrows) {
+        const tm_mNm = sim1.tauM * 1000;
+        if (Math.abs(tm_mNm) > 0.25) {
+          const span = Math.sign(tm_mNm) * Math.min(1.4, 0.35 + Math.abs(tm_mNm) / 25);
+          drawCurvedArrow(ctx, cx, cy, 46, Math.PI * 0.75, span, "#5ea86b", 2.8, "+τm");
+          drawCurvedArrow(ctx, cx, cy, 68, -Math.PI * 0.75, -span, "#d95b5b", 2.8, "−τm");
+        }
+        const td_mNm = sim1.tauD * 1000;
+        if (Math.abs(td_mNm) > 0.1) {
+          const dSpan = Math.sign(td_mNm) * Math.min(1.1, 0.35 + Math.abs(td_mNm) / 10);
+          drawCurvedArrow(ctx, cx, cy, 92, -Math.PI * 0.25, dSpan, "#a779c4", 2.6, "τd");
+        }
+      }
+    }
+
+    function drawLivePlot(canvasId, seriesList, extraLines = []) {
+      const c = el(canvasId);
+      const dpr = window.devicePixelRatio || 1;
+      const w = c.clientWidth || 340;
+      const h = c.clientHeight || 175;
+      if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+        c.width = Math.round(w * dpr);
+        c.height = Math.round(h * dpr);
+      }
+      const ctx = c.getContext("2d");
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = "#0f0906";
+      ctx.fillRect(0, 0, w, h);
+
+      const padL = 44, padR = 10, padT = 18, padB = 20;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      const hist = sim1.history;
+      if (hist.length < 2) { ctx.restore(); return; }
+
+      const tMin = hist[0].t;
+      const tMax = Math.max(tMin + 1.0, hist[hist.length - 1].t);
+      let yMin = Infinity, yMax = -Infinity;
+      seriesList.forEach((s) => hist.forEach((pt) => {
+        if (pt[s.key] < yMin) yMin = pt[s.key];
+        if (pt[s.key] > yMax) yMax = pt[s.key];
+      }));
+      extraLines.forEach((v) => { if (v < yMin) yMin = v; if (v > yMax) yMax = v; });
+      if (!Number.isFinite(yMin) || yMax - yMin < 1e-4) { yMin -= 1; yMax += 1; }
+      else { const m = 0.14 * (yMax - yMin); yMin -= m; yMax += m; }
+
+      const toX = (t) => padL + ((t - tMin) / (tMax - tMin)) * pw;
+      const toY = (v) => padT + (1 - (v - yMin) / (yMax - yMin)) * ph;
+
+      ctx.strokeStyle = "#261a12";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const yy = padT + (i / 4) * ph;
+        ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(padL + pw, yy); ctx.stroke();
+        const val = yMax - (i / 4) * (yMax - yMin);
+        ctx.fillStyle = "#8a7868";
+        ctx.font = "10px ui-monospace, monospace";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(Math.abs(val) >= 100 ? val.toFixed(0) : val.toFixed(1), padL - 5, yy);
+      }
+      if (yMin < 0 && yMax > 0) {
+        ctx.strokeStyle = "#4a3528";
+        ctx.beginPath(); ctx.moveTo(padL, toY(0)); ctx.lineTo(padL + pw, toY(0)); ctx.stroke();
+      }
+
+      extraLines.forEach((v, idx) => {
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = extraLines.length === 1 ? "#8a7868" : "#d95b5b";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.moveTo(padL, toY(v)); ctx.lineTo(padL + pw, toY(v)); ctx.stroke();
+        ctx.restore();
+      });
+
+      seriesList.forEach((s) => {
+        ctx.save();
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = s.lw || 2.0;
+        if (s.dash) ctx.setLineDash(s.dash);
+        ctx.beginPath();
+        hist.forEach((pt, idx) => {
+          const x = toX(pt.t), y = toY(pt[s.key]);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      let lx = padL + 4;
+      ctx.font = "bold 10px ui-monospace, monospace";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      seriesList.forEach((s) => {
+        ctx.fillStyle = s.color;
+        ctx.fillText(`■ ${s.label}`, lx, 4);
+        lx += ctx.measureText(`■ ${s.label}`).width + 10;
+      });
+
+      ctx.fillStyle = "#8a7868";
+      ctx.font = "10px ui-monospace, monospace";
+      ctx.textBaseline = "bottom";
+      ctx.textAlign = "left";
+      ctx.fillText(`${tMin.toFixed(1)}s`, padL, h - 2);
+      ctx.textAlign = "right";
+      ctx.fillText(`${tMax.toFixed(1)}s`, padL + pw, h - 2);
+      ctx.restore();
+    }
+
+    function updateMetricsUI1() {
+      const thDeg = sim1.theta * RAD2DEG;
+      const errDeg = sim1.thetaRefRad * RAD2DEG - thDeg;
+      const omegaRel = sim1.omegaW - sim1.omegaB;
+      const rpm = omegaRel * RAD2RPM;
+      const tau_mNm = sim1.tauM * 1000;
+      const power_mW = sim1.tauM * omegaRel * 1000;
+
+      el("time-badge").textContent = `t = ${sim1.t.toFixed(2)} s`;
+      el("m-theta").textContent = `${thDeg.toFixed(1)}°`;
+      el("m-err").textContent = sim1.mode === "pd"
+        ? `Err ${errDeg >= 0 ? "+" : ""}${errDeg.toFixed(1)}° · ω_b ${sim1.omegaB.toFixed(2)}`
+        : `Open-Loop · ω_b ${sim1.omegaB.toFixed(2)} rad/s`;
+
+      el("m-ww").textContent = `${omegaRel.toFixed(2)} rad/s`;
+      const speedPct = Math.min(100, (Math.abs(omegaRel) / sim1.omegaWMax) * 100);
+      el("m-ww-rpm").textContent = `${rpm.toFixed(0)} RPM (${speedPct.toFixed(0)}%)`;
+      el("bar-ww").style.width = `${speedPct}%`;
+      el("bar-ww").style.background = speedPct > 95 ? "var(--crimson)" : "var(--amber)";
+
+      el("m-tau").textContent = `${tau_mNm >= 0 ? "+" : ""}${tau_mNm.toFixed(2)} mN·m`;
+      el("m-power").textContent = `Power ${power_mW.toFixed(1)} mW`;
+      el("bar-tau").style.width = `${Math.min(100, (Math.abs(sim1.tauM) / sim1.tauMax) * 100)}%`;
+
+      const wn = Math.sqrt(sim1.kp / sim1.ib);
+      const zeta = sim1.kd / (2 * Math.sqrt(sim1.kp * sim1.ib));
+      const ts = zeta > 0.05 ? (zeta <= 1.0 ? 4.0 / (zeta * wn) : 4.0 / (wn * (zeta - Math.sqrt(zeta*zeta - 1)))) : Infinity;
+      el("m-zeta").textContent = `ζ = ${zeta.toFixed(2)}`;
+      el("m-wn").textContent = `ω_n ${wn.toFixed(2)} · t_s ≈ ${Number.isFinite(ts) ? ts.toFixed(2) + " s" : "∞"}`;
+
+      const rBadge = el("regime-badge");
+      if (sim1.mode === "openloop") { rBadge.textContent = "Open-Loop"; rBadge.className = "tag info"; }
+      else if (zeta < 0.96) { rBadge.textContent = "Underdamped"; rBadge.className = "tag alert"; }
+      else if (zeta <= 1.05) { rBadge.textContent = "Critically Damped"; rBadge.className = "tag ok"; }
+      else { rBadge.textContent = "Overdamped"; rBadge.className = "tag info"; }
+
+      const lb = sim1.ib * sim1.omegaB * 1000;
+      const lw = sim1.iw * sim1.omegaW * 1000;
+      const ltot = lb + lw;
+      el("m-ltot").textContent = `${ltot >= 0 ? "+" : ""}${ltot.toFixed(3)} mN·m·s`;
+      el("m-lparts").textContent = `Lb ${lb.toFixed(2)} · Lw ${lw.toFixed(2)}`;
+
+      const alertEl = el("sat-alert");
+      const speedSat = Math.abs(omegaRel) >= 0.985 * sim1.omegaWMax;
+      const cmdRaw = sim1.mode === "openloop" ? sim1.openTorqueNm : -(sim1.kp * (sim1.thetaRefRad - sim1.theta) - sim1.kd * sim1.omegaB);
+      const torqueSat = Math.abs(cmdRaw) > sim1.tauMax * 1.01;
+      if (speedSat) { alertEl.style.display = "block"; alertEl.textContent = "SPEED SATURATED — DUMP MOMENTUM"; }
+      else if (torqueSat) { alertEl.style.display = "block"; alertEl.textContent = "TORQUE CLIPPED AT ±τ_max"; }
+      else { alertEl.style.display = "none"; }
+    }
+
+    // =========================================================================
+    // 3-AXIS CUBESAT ENGINE (X / Y / Z WHEELS)
+    // =========================================================================
+    const sim3 = {
+      ib: [0.01096875, 0.01096875, 0.00675000],
+      iw: [0.00005829, 0.00005829, 0.00064248],
+      q: [1, 0, 0, 0], om: [0, 0, 0], hw: [0, 0, 0], rel: [0, 0, 0],
+      targetEulerDeg: [0, 0, 0], demoActive: false, demoTime: 0,
+      camYaw: -0.78, camPitch: 0.45,
+    };
+
+    function qMul(a, b) {
+      return [
+        a[0]*b[0] - a[1]*b[1] - a[2]*b[2] - a[3]*b[3],
+        a[0]*b[1] + a[1]*b[0] + a[2]*b[3] - a[3]*b[2],
+        a[0]*b[2] - a[1]*b[3] + a[2]*b[0] + a[3]*b[1],
+        a[0]*b[3] + a[1]*b[2] - a[2]*b[1] + a[3]*b[0],
+      ];
+    }
+    function qNorm(q) { const n = Math.hypot(q[0], q[1], q[2], q[3]); return [q[0]/n, q[1]/n, q[2]/n, q[3]/n]; }
+    function qFromEulerDeg(rx, ry, rz) {
+      const hx = 0.5*rx*DEG2RAD, hy = 0.5*ry*DEG2RAD, hz = 0.5*rz*DEG2RAD;
+      return qMul([Math.cos(hz),0,0,Math.sin(hz)], qMul([Math.cos(hy),0,Math.sin(hy),0], [Math.cos(hx),Math.sin(hx),0,0]));
+    }
+    function qRotateVec(q, v) {
+      const r = qMul(qMul(q, [0, v[0], v[1], v[2]]), [q[0], -q[1], -q[2], -q[3]]);
+      return [r[1], r[2], r[3]];
+    }
+
+    function step3Axis(dt) {
+      if (sim3.demoActive) {
+        sim3.demoTime = (sim3.demoTime + dt) % 12.0;
+        if (sim3.demoTime < 3.0) sim3.targetEulerDeg = [60, 0, 0];
+        else if (sim3.demoTime < 6.0) sim3.targetEulerDeg = [0, 60, 0];
+        else if (sim3.demoTime < 9.0) sim3.targetEulerDeg = [0, 0, 90];
+        else sim3.targetEulerDeg = [0, 0, 0];
+        el("sl-3d-roll").value = sim3.targetEulerDeg[0]; el("val-3d-roll").textContent = `${sim3.targetEulerDeg[0]}°`;
+        el("sl-3d-pitch").value = sim3.targetEulerDeg[1]; el("val-3d-pitch").textContent = `${sim3.targetEulerDeg[1]}°`;
+        el("sl-3d-yaw").value = sim3.targetEulerDeg[2]; el("val-3d-yaw").textContent = `${sim3.targetEulerDeg[2]}°`;
+      }
+      const wn = 2.8, zeta = 0.92, tauMax = 0.090;
+      const kp = sim3.ib.map((I) => I * wn * wn);
+      const kd = sim3.ib.map((I, i) => 2 * zeta * Math.sqrt(kp[i] * I));
+      const qRef = qFromEulerDeg(...sim3.targetEulerDeg);
+
+      function deriv(st) {
+        const q = qNorm(st.slice(0, 4)), om = st.slice(4, 7), hw = st.slice(7, 10);
+        const qe = qMul([q[0], -q[1], -q[2], -q[3]], qRef);
+        if (qe[0] < 0) { qe[0]=-qe[0]; qe[1]=-qe[1]; qe[2]=-qe[2]; qe[3]=-qe[3]; }
+        const tm = [0, 1, 2].map((i) => Math.max(-tauMax, Math.min(tauMax, -(2*kp[i]*qe[i+1] - kd[i]*om[i]))));
+        const Lb = [0, 1, 2].map((i) => sim3.ib[i]*om[i] + hw[i]);
+        const gyro = [om[1]*Lb[2]-om[2]*Lb[1], om[2]*Lb[0]-om[0]*Lb[2], om[0]*Lb[1]-om[1]*Lb[0]];
+        return qMul(q, [0, om[0], om[1], om[2]]).map((c) => 0.5*c)
+          .concat([0, 1, 2].map((i) => (-tm[i] - gyro[i]) / sim3.ib[i]))
+          .concat(tm)
+          .concat([0, 1, 2].map((i) => hw[i] / sim3.iw[i] - om[i]));
+      }
+
+      let st = sim3.q.concat(sim3.om, sim3.hw, sim3.rel);
+      const k1 = deriv(st);
+      const k2 = deriv(st.map((v, i) => v + 0.5*dt*k1[i]));
+      const k3 = deriv(st.map((v, i) => v + 0.5*dt*k2[i]));
+      const k4 = deriv(st.map((v, i) => v + dt*k3[i]));
+      st = st.map((v, i) => v + (dt/6)*(k1[i] + 2*k2[i] + 2*k3[i] + k4[i]));
+      sim3.q = qNorm(st.slice(0, 4));
+      sim3.om = st.slice(4, 7); sim3.hw = st.slice(7, 10); sim3.rel = st.slice(10, 13);
+    }
+
+    function render3AxisScene() {
+      const c = el("canvas-3axis");
+      const ctx = c.getContext("2d");
+      const W = c.width, H = c.height;
+      ctx.fillStyle = "#0f0906";
+      ctx.fillRect(0, 0, W, H);
+
+      const cy = Math.cos(sim3.camYaw), sy = Math.sin(sim3.camYaw);
+      const cp = Math.cos(sim3.camPitch), sp = Math.sin(sim3.camPitch);
+      const camPos = [0.39*cp*cy, 0.39*cp*sy, 0.39*sp];
+      const fwd = [-cp*cy, -cp*sy, -sp], right = [-sy, cy, 0];
+      const up = [right[1]*fwd[2]-right[2]*fwd[1], right[2]*fwd[0]-right[0]*fwd[2], right[0]*fwd[1]-right[1]*fwd[0]];
+
+      function project(ptW) {
+        const rel = [ptW[0]-camPos[0], ptW[1]-camPos[1], ptW[2]-camPos[2]];
+        const x = rel[0]*right[0] + rel[1]*right[1] + rel[2]*right[2];
+        const y = rel[0]*up[0] + rel[1]*up[1] + rel[2]*up[2];
+        const z = rel[0]*fwd[0] + rel[1]*fwd[1] + rel[2]*fwd[2];
+        const sc = 720 / Math.max(0.05, z);
+        return [W*0.5 + x*sc, H*0.52 - y*sc];
+      }
+
+      // Stationary compass ring
+      ctx.strokeStyle = "#4e382a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * 2 * Math.PI;
+        const p = project([0.095*Math.cos(a), 0.095*Math.sin(a), -0.105]);
+        if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
+      }
+      ctx.stroke();
+
+      const hx = 0.050, hy = 0.050, hz = 0.075;
+      const pCorners = [
+        [-hx,-hy,-hz],[hx,-hy,-hz],[hx,hy,-hz],[-hx,hy,-hz],
+        [-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz],
+      ].map((v) => project(qRotateVec(sim3.q, v)));
+
+      function fillFace(idxs, col) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        idxs.forEach((idx, k) => (k === 0 ? ctx.moveTo(pCorners[idx][0], pCorners[idx][1]) : ctx.lineTo(pCorners[idx][0], pCorners[idx][1])));
+        ctx.closePath();
+        ctx.fill();
+      }
+      fillFace([0,3,7,4], "rgba(90, 169, 196, 0.22)");
+      fillFace([2,3,7,6], "rgba(90, 169, 196, 0.16)");
+
+      ctx.strokeStyle = "#b09e8e";
+      ctx.lineWidth = 2.2;
+      [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]].forEach(([a,b]) => {
+        ctx.beginPath(); ctx.moveTo(pCorners[a][0], pCorners[a][1]); ctx.lineTo(pCorners[b][0], pCorners[b][1]); ctx.stroke();
+      });
+
+      const pCam0 = project(qRotateVec(sim3.q, [0, 0, hz+0.012]));
+      const pCam1 = project(qRotateVec(sim3.q, [0.048, 0, hz+0.012]));
+      ctx.strokeStyle = "#5aa9c4";
+      ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.moveTo(pCam0[0], pCam0[1]); ctx.lineTo(pCam1[0], pCam1[1]); ctx.stroke();
+
+      function drawWheel3D(cLoc, r, axIdx, spinAng, col) {
+        const pts = [];
+        for (let i = 0; i < 24; i++) {
+          const a = (i / 24) * 2 * Math.PI;
+          const lv = axIdx === 0 ? [cLoc[0], cLoc[1]+r*Math.cos(a), cLoc[2]+r*Math.sin(a)]
+            : axIdx === 1 ? [cLoc[0]+r*Math.cos(a), cLoc[1], cLoc[2]+r*Math.sin(a)]
+            : [cLoc[0]+r*Math.cos(a), cLoc[1]+r*Math.sin(a), cLoc[2]];
+          pts.push(project(qRotateVec(sim3.q, lv)));
+        }
+        ctx.fillStyle = "rgba(176, 158, 142, 0.22)";
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        const sEnd = axIdx === 0 ? [cLoc[0], cLoc[1]+r*Math.cos(spinAng), cLoc[2]+r*Math.sin(spinAng)]
+          : axIdx === 1 ? [cLoc[0]+r*Math.cos(spinAng), cLoc[1], cLoc[2]+r*Math.sin(spinAng)]
+          : [cLoc[0]+r*Math.cos(spinAng), cLoc[1]+r*Math.sin(spinAng), cLoc[2]];
+        const pc = project(qRotateVec(sim3.q, cLoc)), pe = project(qRotateVec(sim3.q, sEnd));
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3.8;
+        ctx.beginPath(); ctx.moveTo(pc[0], pc[1]); ctx.lineTo(pe[0], pe[1]); ctx.stroke();
+      }
+
+      drawWheel3D([0.0, 0.0, -0.012], 0.040, 2, sim3.rel[2], "#f59e0b");
+      drawWheel3D([-0.020, -0.008, 0.036], 0.024, 0, sim3.rel[0], "#d95b5b");
+      drawWheel3D([0.016, 0.020, 0.036], 0.024, 1, sim3.rel[1], "#5ea86b");
+
+      const wVals = [0, 1, 2].map((i) => sim3.hw[i] / sim3.iw[i] - sim3.om[i]);
+      el("m-3d-wx").textContent = `${wVals[0].toFixed(2)} rad/s (${(wVals[0]*RAD2RPM).toFixed(0)} RPM)`;
+      el("m-3d-wy").textContent = `${wVals[1].toFixed(2)} rad/s (${(wVals[1]*RAD2RPM).toFixed(0)} RPM)`;
+      el("m-3d-wz").textContent = `${wVals[2].toFixed(2)} rad/s (${(wVals[2]*RAD2RPM).toFixed(0)} RPM)`;
+      const lWorld = qRotateVec(sim3.q, [0, 1, 2].map((i) => sim3.ib[i]*sim3.om[i] + sim3.hw[i]));
+      el("m-3d-ltot").textContent = `${Math.hypot(...lWorld).toExponential(2)} N·m·s`;
+      el("m-3d-body-rates").textContent = sim3.om.map((v) => v.toFixed(3)).join(", ");
+      el("m-3d-quat").textContent = `[${sim3.q.map((v) => v.toFixed(3)).join(", ")}]`;
+    }
+
+    const c3 = el("canvas-3axis");
+    let drag3 = false, lastX3 = 0, lastY3 = 0;
+    c3.addEventListener("pointerdown", (e) => { drag3 = true; lastX3 = e.clientX; lastY3 = e.clientY; });
+    window.addEventListener("pointermove", (e) => {
+      if (!drag3) return;
+      sim3.camYaw -= (e.clientX - lastX3) * 0.008;
+      sim3.camPitch = Math.max(-1.2, Math.min(1.3, sim3.camPitch + (e.clientY - lastY3) * 0.008));
+      lastX3 = e.clientX; lastY3 = e.clientY;
+    });
+    window.addEventListener("pointerup", () => { drag3 = false; });
+
+    function set3DTarget(r, p, y) {
+      sim3.demoActive = false;
+      el("badge-3d-demo").textContent = "Target Command";
+      sim3.targetEulerDeg = [r, p, y];
+      el("sl-3d-roll").value = r; el("val-3d-roll").textContent = `${r}°`;
+      el("sl-3d-pitch").value = p; el("val-3d-pitch").textContent = `${p}°`;
+      el("sl-3d-yaw").value = y; el("val-3d-yaw").textContent = `${y}°`;
+    }
+    el("sl-3d-roll").addEventListener("input", (e) => set3DTarget(parseFloat(e.target.value), sim3.targetEulerDeg[1], sim3.targetEulerDeg[2]));
+    el("sl-3d-pitch").addEventListener("input", (e) => set3DTarget(sim3.targetEulerDeg[0], parseFloat(e.target.value), sim3.targetEulerDeg[2]));
+    el("sl-3d-yaw").addEventListener("input", (e) => set3DTarget(sim3.targetEulerDeg[0], sim3.targetEulerDeg[1], parseFloat(e.target.value)));
+    el("btn-3d-roll").addEventListener("click", () => set3DTarget(60, 0, 0));
+    el("btn-3d-pitch").addEventListener("click", () => set3DTarget(0, 60, 0));
+    el("btn-3d-yaw").addEventListener("click", () => set3DTarget(0, 0, 90));
+    el("btn-3d-reset").addEventListener("click", () => {
+      sim3.q = [1,0,0,0]; sim3.om = [0,0,0]; sim3.hw = [0,0,0]; sim3.rel = [0,0,0];
+      set3DTarget(0, 0, 0);
+    });
+    el("btn-3d-combo").addEventListener("click", () => {
+      sim3.demoActive = true; sim3.demoTime = 0;
+      el("badge-3d-demo").textContent = "Auto 3-Axis Loop";
+    });
+
+    // =========================================================================
+    // MAIN ANIMATION LOOP
+    // =========================================================================
+    syncSlidersToUI1();
+    resetSim1();
+
+    let lastTimeMs = performance.now();
+    function frameLoop(nowMs) {
+      const elapsed = Math.min(0.05, (nowMs - lastTimeMs) / 1000);
+      lastTimeMs = nowMs;
+
+      if (sim1.running) {
+        const simDt = elapsed * sim1.speedMult;
+        const substeps = Math.max(1, Math.ceil(simDt / 0.004));
+        const h = simDt / substeps;
+        for (let i = 0; i < substeps; i++) stepRK4_1Axis(h);
+        recordHistory1();
+      }
+
+      if (el("tab-1axis").classList.contains("active")) {
+        render1AxisScene();
+        updateMetricsUI1();
+        const refDeg = sim1.thetaRefRad * RAD2DEG;
+        const tMax_mNm = sim1.tauMax * 1000;
+        drawLivePlot("plot-angle", [{ key: "thetaDeg", color: "#5ea86b", label: "θ (deg)" }], sim1.mode === "pd" ? [refDeg] : []);
+        drawLivePlot("plot-speeds", [
+          { key: "wb", color: "#5aa9c4", label: "ω_b" },
+          { key: "ww", color: "#f59e0b", label: "ω_w", dash: [5, 3] },
+        ], [sim1.omegaWMax, -sim1.omegaWMax]);
+        drawLivePlot("plot-torque", [
+          { key: "tauM_mNm", color: "#a779c4", label: "τ_m" },
+          { key: "tauD_mNm", color: "#5aa9c4", label: "τ_d", dash: [4, 3] },
+        ], [tMax_mNm, -tMax_mNm]);
+        drawLivePlot("plot-momentum", [
+          { key: "lb_mNms", color: "#5aa9c4", label: "L_body" },
+          { key: "lw_mNms", color: "#f59e0b", label: "L_wheel", dash: [5, 3] },
+          { key: "ltot_mNms", color: "#5ea86b", label: "L_total", lw: 2.6 },
+        ]);
+      }
+
+      if (el("tab-3axis").classList.contains("active")) {
+        const sub3 = Math.max(1, Math.ceil(elapsed / 0.005));
+        for (let i = 0; i < sub3; i++) step3Axis(elapsed / sub3);
+        render3AxisScene();
+      }
+
+      requestAnimationFrame(frameLoop);
+    }
+
+    requestAnimationFrame(frameLoop);
+  </script>
+</body>
+</html>
